@@ -40,6 +40,13 @@ lang-python = [
   "dep:rustpython-ruff_text_size",
 ]
 lang-lua = ["dep:mlua"]
+# `lang-julia` is NOT a default either, for the same reason as `lang-lisp`
+# and with less room to argue: it runs the host's own `julia` binary, and
+# Julia has no allowlist to build a boundary from (`ccall` is syntax, not
+# a binding). A `julia` fence is as trusted as a shell. Desktop / CLI
+# builds only; mobile has no `julia` to run. See `src/runtimes/julia.rs`.
+# `rustix` is the Unix process-group kill at the deadline.
+lang-julia = ["dep:rustix"]
 # Rust support requires the wasmtime sandbox
 lang-rust = ["wasm"]
 # Query language — workspace queries (tasks, filters) as code blocks.
@@ -108,6 +115,11 @@ sha2 = { workspace = true }
 wasmtime = { version = "50.0.3", optional = true }
 wasmtime-wasi = { version = "50.0.3", optional = true }
 dirs = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+# Already in the tree through wasmtime; `lang-julia` uses its safe
+# `kill_process_group` so a block's grandchildren die with it.
+rustix = { version = "1", optional = true, default-features = false, features = ["std", "process"] }
 
 [dev-dependencies]
 tempfile.workspace = true

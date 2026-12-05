@@ -47,6 +47,8 @@ impl RuntimeRegistry {
         r.register(runtimes::lua::LuaRuntime);
         #[cfg(feature = "lang-rust")]
         r.register(runtimes::rust::RustRuntime::default());
+        #[cfg(feature = "lang-julia")]
+        r.register(runtimes::julia::JuliaRuntime::default());
         #[cfg(feature = "lang-query")]
         r.register(runtimes::query::QueryRuntime);
         r
@@ -98,6 +100,13 @@ mod tests {
     fn registers_lisp_when_feature_on() {
         let r = RuntimeRegistry::with_builtins();
         assert!(r.get("lisp").is_some());
+    }
+
+    #[cfg(feature = "lang-julia")]
+    #[test]
+    fn registers_julia_under_its_alias() {
+        let r = RuntimeRegistry::with_builtins();
+        assert_eq!(r.get("jl").map(|rt| rt.language()), Some("julia"));
     }
 
     #[test]

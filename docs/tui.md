@@ -540,6 +540,7 @@ The result lands as a `> **result:**` child right below, and running again updat
 | `python` | RustPython | Python 3 subset, no native extensions |
 | `lua` | Lua 5.4 | Sandboxed host surface |
 | `lisp` | Steel | Scheme. Off by default: a Lisp fence cannot be sandboxed, so it is as trusted as a shell. Needs a build with the `lang-lisp` feature |
+| `julia` | your `julia` | A separate process with your permissions, as trusted as a shell. Needs a build with the `lang-julia` feature. See [Julia runs your own `julia`](exec.md#julia-runs-your-own-julia) |
 | `echo` | built in | Returns the source unchanged, for debugging |
 | `query` | built in | Runs on every page load, no `g x` needed. See [query.md](query.md) |
 | `call:<template>` | template | Runs a callable template. See [templates.md](templates.md) |

@@ -32,6 +32,7 @@ interface HighlightedCodeProps {
 interface HljsLike {
   highlight(code: string, opts: { language: string }): { value: string };
   getLanguage(name: string): unknown;
+  registerLanguage(name: string, grammar: unknown): void;
 }
 
 let cachedHljs: HljsLike | null = null;
@@ -46,6 +47,13 @@ async function loadHljs(): Promise<HljsLike> {
   const mod = (await import("highlight.js/lib/common")) as {
     default: HljsLike;
   };
+  // Runtime-backed languages `common` leaves out. A fence outl can run
+  // should not render flat; each grammar is a few KB, loaded with the
+  // bundle rather than per language.
+  const julia = (await import("highlight.js/lib/languages/julia")) as {
+    default: unknown;
+  };
+  mod.default.registerLanguage("julia", julia.default);
   cachedHljs = mod.default;
   return cachedHljs;
 }

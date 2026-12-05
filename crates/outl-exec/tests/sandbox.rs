@@ -152,6 +152,72 @@ fn python_cannot_reach_the_host() {
     }
 }
 
+/// The opposite of every test above, on purpose: a `julia` block runs
+/// the host's own `julia` with the user's privileges, and nothing here
+/// pretends otherwise. Julia has no allowlist to build a boundary from
+/// (`ccall` is syntax, not a binding), so `lang-julia` is opt-in. This
+/// pins that the trust statement in `runtimes/julia.rs` is true; if it
+/// ever stops being true, that module doc is what needs rewriting.
+#[cfg(feature = "lang-julia")]
+#[test]
+fn julia_reaches_the_host() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let marker = dir.path().join("written-by-julia");
+    let src = format!("write({:?}, \"x\")", marker.display().to_string());
+    let out = outl_exec::runtimes::julia::JuliaRuntime::default()
+        .execute(&src, &julia_ctx(Duration::from_secs(60)))
+        .expect("julia runs (install it, or build without `lang-julia`)");
+    assert_eq!(out.exit, ExitStatus::Ok, "stderr: {}", out.stderr);
+    assert!(marker.exists(), "a julia block is as trusted as a shell");
+}
+
+/// A runtime whose fence can reach a shell never ships in a default
+/// feature set, nor in a client manifest's own `default`.
+///
+/// `lang-lisp` held this by a comment alone. Read from the manifests
+/// rather than `cfg!`, because the question is what a build gets
+/// without asking, which no `cfg!` in this test binary can see.
+#[test]
+fn shell_equivalent_runtimes_are_never_on_by_default() {
+    const UNSANDBOXED: [&str; 2] = ["lang-lisp", "lang-julia"];
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for manifest in [
+        "Cargo.toml",
+        "../outl-cli/Cargo.toml",
+        "../outl-tui/Cargo.toml",
+        "../outl-desktop/src-tauri/Cargo.toml",
+        "../outl-mobile/src-tauri/Cargo.toml",
+    ] {
+        let text = std::fs::read_to_string(root.join(manifest))
+            .unwrap_or_else(|e| panic!("read {manifest}: {e}"));
+        // From `default =` to its closing bracket, so a list split
+        // across lines is read whole rather than failing open.
+        let default = text
+            .find("\ndefault =")
+            .map(|at| {
+                let rest = &text[at..];
+                &rest[..rest.find(']').map_or(rest.len(), |end| end + 1)]
+            })
+            .unwrap_or("");
+        for feature in UNSANDBOXED {
+            assert!(
+                !default.contains(feature),
+                "{manifest} turns `{feature}` on by default: that fence is as \
+                 trusted as a shell (see crates/outl-exec/CLAUDE.md)"
+            );
+        }
+    }
+    // Mobile names its runtimes explicitly instead of taking defaults.
+    let mobile = std::fs::read_to_string(root.join("../outl-mobile/src-tauri/Cargo.toml"))
+        .expect("read the mobile manifest");
+    for feature in UNSANDBOXED {
+        assert!(
+            !mobile.contains(&format!("\"{feature}\"")),
+            "the mobile app links `{feature}`"
+        );
+    }
+}
+
 // ───────────────────────── termination (#279) ─────────────────────────
 
 /// `runtime.rs` says implementations **must** honour `ctx.timeout`.
@@ -192,6 +258,46 @@ fn js_honours_the_deadline() {
     assert_times_out("js", SRC, || {
         outl_exec::runtimes::js::JsRuntime.execute(SRC, &ctx_with_deadline())
     });
+}
+
+/// The strong form: at the deadline the `julia` process is killed, not
+/// abandoned. The block marks that it started, then sleeps past the
+/// deadline and would mark that it finished; only the first may exist.
+/// A deadline long enough for Julia to start keeps the test from
+/// passing just because the process never got going.
+#[cfg(feature = "lang-julia")]
+#[test]
+fn julia_is_killed_at_the_deadline() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let started = dir.path().join("started");
+    let finished = dir.path().join("finished");
+    let src = format!(
+        "write({:?}, \"\"); sleep(6); write({:?}, \"\")",
+        started.display().to_string(),
+        finished.display().to_string()
+    );
+    let deadline = Duration::from_secs(4);
+    let err = outl_exec::runtimes::julia::JuliaRuntime::default()
+        .execute(&src, &julia_ctx(deadline))
+        .expect_err("a block sleeping past the deadline must time out");
+    assert!(matches!(err, ExecError::Timeout(_)), "got {err:?}");
+    assert!(
+        started.exists(),
+        "julia never started inside {deadline:?}; the kill was not exercised"
+    );
+    std::thread::sleep(Duration::from_secs(4));
+    assert!(
+        !finished.exists(),
+        "the julia process outlived its deadline: it was released, not killed"
+    );
+}
+
+#[cfg(feature = "lang-julia")]
+fn julia_ctx(timeout: Duration) -> ExecContext<'static> {
+    ExecContext {
+        timeout,
+        ..ExecContext::default()
+    }
 }
 
 /// A program that finishes well inside the deadline is not disturbed by

@@ -7,6 +7,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the
 
 ### Added
 
+- **`julia` code blocks, in a build that asks for them.**
+  A `` ```julia `` (or `` ```jl ``) fence runs with the `julia` installed on your machine, one process per run, and errors point at `block.jl:<line>`.
+  It is off in every release build and never on mobile, because a `julia` block is not sandboxed: it runs with your permissions, like a script in a terminal.
+  Build the TUI, CLI or desktop app with `--features lang-julia` to turn it on.
+  At the time limit the process is killed with everything it started (on Windows, only the `julia` process itself is killed), so an infinite loop leaves nothing running ([Julia runs your own `julia`](docs/exec.md#julia-runs-your-own-julia)).
+
 - **A graph view on the desktop: every page a node, every link an edge.**
   Open it from the graph button in the top bar, or around the current page from the button in the page header, or type "graph" in the `Cmd+P` palette.
   It is a live canvas, not a picture: zoom at the cursor, pan, and drag a node to watch its neighbours follow, Shift+drag to pin it.

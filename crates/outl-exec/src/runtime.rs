@@ -86,8 +86,8 @@ pub struct ExecContext<'a> {
     /// Hard wall-clock limit. Past this we kill the run.
     pub timeout: Duration,
     /// Optional heap cap. Honoured only by runtimes that can enforce
-    /// it: `lua` does (`Lua::set_memory_limit`); `js`, `python` and
-    /// the wasm-hosted `rust` ignore it. Defaults to
+    /// it: `lua` does (`Lua::set_memory_limit`); `js`, `python`, the
+    /// wasm-hosted `rust` and the subprocess `julia` ignore it. Defaults to
     /// [`DEFAULT_MEM_LIMIT`], never `None`, so a caller has to opt
     /// *out* of the cap rather than remember to opt in.
     pub mem_limit: Option<usize>,

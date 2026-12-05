@@ -11,6 +11,11 @@
 //!
 //! That's it. No parser, no tokenizer, no eval written by hand — the
 //! interpreter crate owns the language; we own the plumbing.
+//!
+//! A language with no embeddable interpreter (`julia`) runs the host's
+//! binary through `crate::subprocess` instead. That costs the host
+//! boundary entirely, so such a runtime is never a default feature; see
+//! `julia.rs`.
 
 pub mod echo;
 
@@ -28,6 +33,9 @@ pub mod lua;
 
 #[cfg(feature = "lang-rust")]
 pub mod rust;
+
+#[cfg(feature = "lang-julia")]
+pub mod julia;
 
 #[cfg(feature = "lang-query")]
 pub mod query;

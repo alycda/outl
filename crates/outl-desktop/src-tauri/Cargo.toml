@@ -106,6 +106,9 @@ gtk = "0.18"
 
 [features]
 default = []
+# Runs `julia` code blocks with the host's own `julia`. Opt-in, never
+# default: a `julia` fence is as trusted as a shell (crates/outl-exec/Cargo.toml).
+lang-julia = ["outl-exec/lang-julia"]
 # Links the Sentry SDK. Set only by the release pipeline. Leave it off and
 # `outl_telemetry::init` is a function that returns `None`.
 sentry = ["outl-telemetry/sentry"]

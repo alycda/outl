@@ -59,6 +59,10 @@
 //!
 //! Each is worth re-checking on a dependency bump: any one of them
 //! gaining a real cancellation point moves that runtime up a grade.
+//!
+//! A runtime that runs **outside** this process (`julia`) needs neither
+//! form: a child process can be killed, which is strictly stronger than
+//! both. That lives in `crate::subprocess`, not here.
 
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
