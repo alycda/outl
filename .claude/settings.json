@@ -63,12 +63,6 @@
       "Bash(cp -r:*)"
     ],
     "deny": [
-      "Bash(git commit:*)",
-      "Bash(git push:*)",
-      "Bash(git reset --hard:*)",
-      "Bash(git checkout --:*)",
-      "Bash(git clean -f:*)",
-      "Bash(git branch -D:*)",
       "Bash(rm -rf /:*)",
       "Bash(sudo:*)"
     ]
