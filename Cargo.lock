@@ -6577,6 +6577,7 @@ dependencies = [
  "mlua",
  "outl-core",
  "outl-md",
+ "rustix",
  "rustpython-host_env",
  "rustpython-ruff_python_ast",
  "rustpython-ruff_python_parser",

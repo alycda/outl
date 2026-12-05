@@ -282,6 +282,31 @@ jobs:
       - name: cargo clippy (crash-report scrubber)
         run: cargo clippy -p outl-telemetry --features sentry --all-targets -- -D warnings
 
+      # `lang-julia` is off by default (a `julia` fence is as trusted as a
+      # shell), so the run above never compiles it: the same dead-code trap
+      # as the scrubber, plus the runtime needs a real `julia` to test the
+      # kill at the deadline. The official tarball with a pinned sha256,
+      # not a third-party action, so there is no second SHA to keep pinned.
+      # Linux only. macOS runs the same Unix process-group code, untested
+      # here; adding it is a second tarball and checksum, not new code.
+      # Windows kills only the direct child (see `subprocess.rs`).
+      - name: Install Julia (lang-julia)
+        if: matrix.label == 'linux'
+        env:
+          JULIA_TGZ: julia-1.11.5-linux-x86_64.tar.gz
+          JULIA_SHA256: 723e878c642220cc0251a0e13758c059a389cadc7f01376feaf1ea7388fe8f9c
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/$JULIA_TGZ" "https://julialang-s3.julialang.org/bin/linux/x64/1.11/$JULIA_TGZ"
+          echo "$JULIA_SHA256  $RUNNER_TEMP/$JULIA_TGZ" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/$JULIA_TGZ" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/julia-1.11.5/bin" >> "$GITHUB_PATH"
+      - name: cargo test (lang-julia)
+        if: matrix.label == 'linux'
+        run: cargo test -p outl-exec --features lang-julia --lib --tests
+      - name: cargo clippy (lang-julia)
+        if: matrix.label == 'linux'
+        run: cargo clippy -p outl-exec --features lang-julia --all-targets -- -D warnings
+
   docs:
     name: cargo doc
     runs-on: blacksmith-4vcpu-ubuntu-2404

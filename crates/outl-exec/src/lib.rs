@@ -51,6 +51,8 @@ pub mod result_block;
 pub mod runtime;
 pub mod runtimes;
 pub mod sandbox;
+#[cfg(feature = "lang-julia")]
+mod subprocess;
 
 #[cfg(feature = "wasm")]
 pub mod wasm;

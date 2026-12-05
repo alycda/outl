@@ -40,6 +40,9 @@ The runtime catalog is selected per-binary via `outl-exec` features:
 - `outl-mobile` — opts out of `lang-rust` (wasmtime is heavy and trips iOS code-signing restrictions on dynamic code generation).
 - `lang-lisp` (Steel) is in no default set: Steel exposes no allowlist to build a host boundary from, so a `lisp` fence can reach a shell however carefully the runtime shadows names.
   A build that only runs the user's own code can turn it on; see the comment in `crates/outl-exec/Cargo.toml`.
+- `lang-julia` is in no default set for the stronger version of the same reason: it runs the host's own `julia`, which has no allowlist at all.
+  `outl-cli`, `outl-tui` and `outl-desktop` each expose a `lang-julia` feature that forwards to it; `outl-mobile` does not, because a phone has no `julia` to run.
+  `shell_equivalent_runtimes_are_never_on_by_default` in `crates/outl-exec/tests/sandbox.rs` fails if either feature reaches a `default` list.
 - `outl-actions` — `default-features = false` so it never drags `wasmtime` into the mobile IPA via the back door.
 
 ## Structural templates

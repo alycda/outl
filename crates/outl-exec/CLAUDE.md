@@ -27,6 +27,10 @@ The crate is intentionally tiny and modular:
   `with_timeout` runs the work on a thread and releases the caller at the deadline without stopping the work; a runtime with a real cancellation point stops itself in-band and uses the wrapper only as a backstop.
   Abandoned workers are counted, and past `MAX_RUNAWAY_WORKERS` the wrapper refuses to spawn another.
   See [What a block may reach, and for how long](#what-a-block-may-reach-and-for-how-long).
+- **`subprocess`** (private, `lang-julia` only) — `run_to_deadline` runs a child process to `ctx.timeout` and **kills** it, with its whole process group on Unix.
+  It owns the three things `Command::output()` gets wrong: no deadline, grandchildren that hold the stdout pipe open after the child is killed, and unbounded output (each stream is capped and drained past the cap).
+  "Done" is child exited **and** both pipes at EOF, inside the deadline.
+  `rust`'s `rustc` invocation predates it and still calls `output()` with no deadline; moving it here is open work.
 - **`result_block`** — pure functions that find / create the result subblock under a code block.
   Includes `upsert_result_child` (text), `upsert_result_embeds` (embed children), and hash-stamped variants for auto-run cache.
 - **`orchestrate::run_block_at_index`** — single entry point for every UI.
@@ -50,6 +54,13 @@ There is no public allowlist constructor to build from.
 So **`lang-lisp` is not a default feature**: the runtime is for a build whose operator accepts that a `lisp` fence is as trusted as a shell.
 The module doc in `runtimes/lisp.rs` holds the full reasoning; `lisp_cannot_reach_the_host` pins only that the shadow list still matches Steel's names, not that the boundary holds.
 
+**`julia` is the same answer without the attempt.**
+It runs the host's own `julia` binary as a subprocess (no Rust or wasm Julia exists, and embedding libjulia means one never-restartable runtime per process with its own signal handlers next to Tauri's).
+Julia has no allowlist to start from — `ccall` is syntax, not a binding — so **`lang-julia` is not a default feature** and there is no shadow list to maintain.
+`julia_reaches_the_host` pins the opposite of the other host-surface tests on purpose: that the trust statement in `runtimes/julia.rs` is true.
+`shell_equivalent_runtimes_are_never_on_by_default` reads `default` out of this crate's manifest and the CLI / TUI / desktop / mobile ones and fails if `lang-lisp` or `lang-julia` is in any of them, and fails if mobile links either at all.
+The client crates expose a forwarding `lang-julia` feature; mobile does not.
+
 `lua` is the cautionary example (issue #278).
 It used `Lua::new()`, which loads `StdLib::ALL_SAFE` — and "safe" in mlua's vocabulary means *memory-safe*, not sandboxed.
 It excludes `debug` and `ffi` and **includes** `os` (which carries `execute`), `io` and `package`.
@@ -65,6 +76,7 @@ It excludes `debug` and `ffi` and **includes** `os` (which carries `execute`), `
 | `python` | `sandbox::with_timeout` | no: caller released, thread leaks (bounded, see below) |
 | `lisp` (opt-in) | `sandbox::with_timeout` | no: caller released, thread leaks (bounded, see below) |
 | `js` | `sandbox::with_timeout` | no: caller released, thread leaks (bounded, see below) |
+| `julia` (opt-in) | `subprocess::run_to_deadline`: kill the process group (Unix) or the child (Windows) | yes. On Windows a grandchild survives and holds one reader thread, never the caller |
 | `query` | none — bounded by the workspace, not by a clock | n/a |
 | `echo` | none — returns its input | n/a |
 
@@ -73,6 +85,8 @@ It excludes `debug` and `ffi` and **includes** `os` (which carries `execute`), `
 **A deadline does not bound memory.**
 It counts VM instructions, so it cannot fire inside one long C call — `string.rep('x', 2e9)` is a single instruction and two gigabytes.
 `ctx.mem_limit` is the other half, and `lua` is the only runtime that can honour it (`Lua::set_memory_limit`).
+`julia` ignores it: `--heap-size-hint` is advisory and `RLIMIT_AS` would have to clear the address space Julia reserves at startup.
+What it bounds instead is the host side — `julia::OUTPUT_CAP` (1 MiB) per stream.
 `ExecContext::default()` and both `orchestrate` paths set it to `runtime::DEFAULT_MEM_LIMIT` (64 MiB), so a caller opts *out* of the cap, never in.
 A C call that is long without allocating is caught by neither hook nor allocator, which is why `lua` runs inside `with_timeout` as well: the caller is released at the deadline, and the hook ends the worker once the call returns.
 
@@ -210,6 +224,7 @@ Two paths trigger execution:
 - `outl-core` — for `Workspace`, `NodeId`, `HlcGenerator`.
 - `outl-md` — for `parse`, `render`, `reconcile_md`, `WorkspaceIndex`, `KNOWN_ALIASES`.
 - Language interpreters behind features: `steel-core` (lisp, opt-in), `boa_engine` (js), `rustpython-vm` (python), `mlua` (lua), `wasmtime` (rust/wasm).
+- `rustix` (Unix, `lang-julia` only) for the process-group kill; already in the tree through wasmtime. `julia` itself is the user's, found on `PATH` or in juliaup / Homebrew locations by `runtimes::julia::locate`.
 - The `query` runtime needs no external dependency — it runs against the in-process `WorkspaceIndex`.
 
 ## When you're done

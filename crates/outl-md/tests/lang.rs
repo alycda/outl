@@ -138,7 +138,9 @@ fn every_runtime_backed_language_is_mirrored() {
     // The rows `outl-exec` dispatches on. A highlight-only row missing
     // from the TS side costs colour; one of these missing costs the
     // client its ability to name the runtime a fence would execute in.
-    for canonical in ["js", "python", "rust", "lua", "lisp", "echo", "query"] {
+    for canonical in [
+        "js", "python", "rust", "lua", "lisp", "julia", "echo", "query",
+    ] {
         assert!(
             ts.iter().any(|(c, _)| c == canonical),
             "runtime-backed language `{canonical}` is registered in \

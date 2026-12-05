@@ -81,6 +81,9 @@ tempfile = { workspace = true }
 
 [features]
 default = []
+# Runs `julia` code blocks with the host's own `julia`. Opt-in, never
+# default: a `julia` fence is as trusted as a shell (crates/outl-exec/Cargo.toml).
+lang-julia = ["outl-exec/lang-julia"]
 # Links the Sentry SDK. Leave it off and `outl_telemetry::init` is a function
 # that returns `None`.
 #

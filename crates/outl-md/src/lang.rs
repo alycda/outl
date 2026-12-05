@@ -37,6 +37,7 @@ pub const KNOWN_ALIASES: &[(&str, &[&str])] = &[
     ("rust", &["rust", "rs"]),
     ("lua", &["lua"]),
     ("lisp", &["lisp", "cl", "common-lisp", "elisp"]),
+    ("julia", &["julia", "jl"]),
     ("echo", &["echo", "text", "txt", "plain"]),
     ("query", &["query", "tasks"]),
     // Highlight-only (no runtime, but the syntax highlighter on

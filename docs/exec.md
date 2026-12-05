@@ -44,6 +44,7 @@ Aliases fold to one name, so `` ```javascript ``, `` ```node `` and `` ```js `` 
 | `rust`, `rs` | `rustc` compiled to WebAssembly, run in a wasmtime sandbox | `println!`. Wrapped in `fn main() { … }` when you did not write one | TUI, desktop. **Not mobile** |
 | `query` (alias `tasks`) | The workspace itself | Live embeds of matching blocks. See [Query code blocks](query.md) | Every client |
 | `lisp`, `cl`, `common-lisp`, `elisp` | Steel (Scheme) | | **Only in a build that enables `lang-lisp`.** Off in every release build, because Steel cannot be sandboxed from outside: a `lisp` fence would be as trusted as a shell |
+| `julia`, `jl` | The `julia` installed on your machine, one process per run | `println` / `print`. On an error, Julia's message and stack trace, pointing at `block.jl:<line>` | **Only in a TUI, CLI or desktop build that enables `lang-julia`.** Off in every release build and never on mobile: a `julia` fence is as trusted as a shell. See [Julia runs your own `julia`](#julia-runs-your-own-julia) |
 
 A fence in any other language (`bash`, `sql`, `typescript`, `yaml`, …) is syntax-highlighted on desktop and mobile and never runs.
 Running one says `no runtime registered for language`.
@@ -60,6 +61,38 @@ rustup target add wasm32-wasip1
 
 Without it the result child says `sandbox: …` with the exact command to run.
 The first run of a snippet compiles it (50 to 500 ms typical); the compiled module is cached by the hash of its source, so running it again is instant.
+
+### Julia runs your own `julia`
+
+A `julia` block is not sandboxed.
+outl starts the `julia` on your machine with your user's permissions, so a block can read and write your files, open network connections and run programs, exactly like a script you run in a terminal.
+That is why it exists only in a build you make yourself:
+
+```sh
+cargo install --path crates/outl-cli --features lang-julia
+```
+
+For the desktop app, pass the feature to the Tauri build from `crates/outl-desktop`:
+
+```sh
+cargo tauri build --features lang-julia
+```
+
+Turn it on only on a machine where every page you open is one you trust: a page that arrives over sync or through `outl import` can carry a `julia` block somebody else wrote.
+
+outl looks for `julia` on your `PATH`, then in `~/.juliaup/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
+The fallbacks matter on macOS, where an app opened from the Dock does not see your shell's `PATH`.
+Install Julia with [juliaup](https://julialang.org/install) if you have none.
+
+Each run is a fresh process, so nothing carries over from one block to the next, and each run pays Julia's startup (about 0.2 s for a plain block).
+A block runs in the workspace folder, so `include("helper.jl")` finds a file at the workspace root, and it uses your default Julia environment, so packages you installed there load.
+The first `using` of a package can take longer than the 5 second limit while Julia compiles it.
+Run `using ThatPackage` once in a terminal first, and the block loads it from the precompiled cache.
+
+At the time limit outl kills the `julia` process and, on macOS and Linux, everything it started.
+On Windows only the `julia` process itself is killed.
+The 64 MiB memory limit does not apply to Julia.
+Each output stream is kept up to 1 MiB, and longer output ends in `[outl: output truncated]`.
 
 ## What the result looks like
 
@@ -112,15 +145,16 @@ The TUI status line says `auto-run skipped block N: …` and the rest of the pag
 |---|---|---|
 | Wall-clock time | 5 seconds (2 seconds on iOS) | `error: execution timed out after 5s` |
 | Memory | 64 MiB, enforced for `lua` only | the script fails with a memory error |
-| Files, network, processes | Not reachable from `js`, `python`, `lua` or `rust` | the call fails inside the script |
+| Files, network, processes | Not reachable from `js`, `python`, `lua` or `rust`. **Reachable** from `julia` and `lisp`, which is why both are opt-in | the call fails inside the script |
 
 Execution is synchronous: the app waits for the block.
 `js` and `python` cannot be interrupted from outside, so a block that never ends is abandoned at the deadline and its thread keeps running in the background.
+`julia` runs as a separate process and is killed at the deadline instead, so it leaves nothing running.
 After four abandoned workers outl refuses to start another until one finishes.
 If `Run` starts answering with a sandbox error after a few infinite loops, restart the app.
 
 A code block is not always yours.
-A page that reached you over sync or from `outl import` can hold a fence somebody else wrote, which is the reason the sandbox is an allowlist and `lisp` is off.
+A page that reached you over sync or from `outl import` can hold a fence somebody else wrote, which is the reason the sandbox is an allowlist and `lisp` and `julia` are off.
 A page's `auto-run::` block runs the moment you open it in the TUI, so read a block you did not write before opening that page on a machine where it matters.
 
 ## Callable templates
@@ -147,12 +181,14 @@ Details and troubleshooting are in [Templates](templates.md#type-2-callable-temp
 
 | You see | Why | Fix |
 |---|---|---|
-| `no runtime registered for language <lang>` | A language outl does not run, or one this build left out | Use a language from the table above. For `lisp`, build with the `lang-lisp` feature |
+| `no runtime registered for language <lang>` | A language outl does not run, or one this build left out | Use a language from the table above. For `lisp` or `julia`, build with the `lang-lisp` or `lang-julia` feature |
 | `no code block or link under cursor` (TUI) | The selected bullet is not a fence and carries no link | Select the bullet that holds the opening `` ``` `` |
 | `block is not a fenced code block` | The bullet's text does not start with a fence, usually a stray line above it | Put the fence on the bullet's first line |
 | `code block has no language tag` | The opener is a bare `` ``` `` | Add the language: `` ```python `` |
 | `sandbox: rustc not found on PATH` | No Rust toolchain on this machine | Install `rustup`, then `rustup target add wasm32-wasip1` |
 | `execution timed out after 5s` | The script ran past the limit | Make it shorter, or move the work out of the note |
+| `sandbox: julia not found on PATH …` | No `julia` where outl looks | Install Julia with juliaup, or put `julia` in `~/.juliaup/bin`, `/opt/homebrew/bin` or `/usr/local/bin` |
+| A `julia` block with `using` times out, then works later | The first `using` of a package compiles it, past the 5 s limit | Run `using ThatPackage` once in a terminal, then run the block |
 | Result never updates on desktop or mobile | The block has `auto-run::`, which only the TUI honors | Press **Run**, or switch the block to a `query` fence if it is one |
 | Python import fails | RustPython ships a subset of the standard library, no packages | Do the work in `js` or `lua`, or run it outside outl |
 
